@@ -17,9 +17,9 @@ class RewardWeightsCfg:
     upright_sigma_rad: float = 0.25
     alive_weight: float = 0.5
     wheel_speed_penalty_weight: float = -0.02
-    position_bonus_weight: float = 1.5
-    position_sigma_m: float = 0.15
-    position_penalty_weight: float = -1.0
+    position_bonus_weight: float = 2.0
+    position_sigma_m: float = 0.12
+    position_penalty_weight: float = -1.5
     position_penalty_max_m: float = 1.0
     action_rate_penalty_weight: float = -0.30
     action_l2_penalty_weight: float = -0.01
