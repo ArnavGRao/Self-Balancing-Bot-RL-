@@ -55,14 +55,14 @@ def test_build_gazebo_sdf_resolves_meshes_and_plugins(tmp_path: Path) -> None:
 
 def test_numpy_actor_policy_and_pd_controller(tmp_path: Path) -> None:
     rng = np.random.default_rng(0)
-    w0 = rng.normal(0.0, 0.1, size=(64, 4)).astype(np.float32)
+    w0 = rng.normal(0.0, 0.1, size=(64, 5)).astype(np.float32)
     b0 = rng.normal(0.0, 0.05, size=(64,)).astype(np.float32)
     w1 = rng.normal(0.0, 0.1, size=(32, 64)).astype(np.float32)
     b1 = rng.normal(0.0, 0.05, size=(32,)).astype(np.float32)
     w2 = rng.normal(0.0, 0.1, size=(1, 32)).astype(np.float32)
     b2 = np.array([0.02], dtype=np.float32)
-    obs_mean = np.array([0.01, -0.02, 0.1, 0.0], dtype=np.float32)
-    obs_std = np.array([0.2, 0.5, 2.0, 0.5], dtype=np.float32)
+    obs_mean = np.array([0.01, -0.02, 0.1, 0.0, 0.0], dtype=np.float32)
+    obs_std = np.array([0.2, 0.5, 2.0, 0.5, 0.2], dtype=np.float32)
 
     npz_path = tmp_path / "actor_weights.npz"
     np.savez(
@@ -76,11 +76,11 @@ def test_numpy_actor_policy_and_pd_controller(tmp_path: Path) -> None:
         obs_mean=obs_mean,
         obs_std=obs_std,
         activation=np.array("elu"),
-        obs_dim=np.array(4, dtype=np.int64),
+        obs_dim=np.array(5, dtype=np.int64),
     )
 
     policy = NumpyActorPolicy(npz_path)
-    obs = np.array([0.05, -0.1, 0.5, 0.1], dtype=np.float32)
+    obs = np.array([0.05, -0.1, 0.5, 0.1, -0.03], dtype=np.float32)
     out = policy(obs)
 
     def _elu(z: np.ndarray) -> np.ndarray:
@@ -91,8 +91,8 @@ def test_numpy_actor_policy_and_pd_controller(tmp_path: Path) -> None:
     assert np.isclose(out, expected, atol=1e-6)
 
     pd = BaselinePDController()
-    assert pd(np.array([0.1, 0.0, 0.0, 0.0], dtype=np.float32)) < 0.0
-    assert pd(np.array([-0.1, 0.0, 0.0, 0.0], dtype=np.float32)) > 0.0
+    assert pd(np.array([0.1, 0.0, 0.0, 0.0, 0.0], dtype=np.float32)) < 0.0
+    assert pd(np.array([-0.1, 0.0, 0.0, 0.0, 0.0], dtype=np.float32)) > 0.0
 
 
 def test_gazebo_headless_world_smoke() -> None:

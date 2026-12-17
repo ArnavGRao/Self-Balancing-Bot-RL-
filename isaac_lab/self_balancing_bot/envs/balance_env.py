@@ -26,6 +26,7 @@ from isaac_lab.self_balancing_bot.robot_cfg import (
     LEFT_WHEEL_JOINT,
     RIGHT_WHEEL_JOINT,
     WHEEL_DRIVE_SIGNS,
+    WHEEL_RADIUS_M,
 )
 
 __all__ = [
@@ -103,6 +104,7 @@ def create_balance_env_class():
             self.prev_actions = torch.zeros(
                 self.num_envs, 1, dtype=torch.float32, device=self.device
             )
+            self.est_pos_m = torch.zeros(self.num_envs, dtype=torch.float32, device=self.device)
             self._latest_torques = torch.zeros(
                 self.num_envs, 2, dtype=torch.float32, device=self.device
             )
@@ -177,12 +179,14 @@ def create_balance_env_class():
             )
             filtered_pitch = self.comp_filter.update(noisy_pitch_vel, noisy_pitch)
             left_vel, right_vel, avg_wheel_vel = self._compute_wheel_speeds()
+            self.est_pos_m += avg_wheel_vel * WHEEL_RADIUS_M * CONTROL_DT
 
             actor_step = compute_actor_obs(
                 pitch_rad=filtered_pitch,
                 pitch_vel_rad_s=noisy_pitch_vel,
                 wheel_speed_rad_s=avg_wheel_vel,
                 prev_action=self.actions.squeeze(-1),
+                est_pos_m=self.est_pos_m,
             )
             actor_obs = self.obs_history.update(actor_step)
 
@@ -312,6 +316,7 @@ def create_balance_env_class():
 
             self.actions[env_ids] = 0.0
             self.prev_actions[env_ids] = 0.0
+            self.est_pos_m[env_ids] = 0.0
             self._latest_torques[env_ids] = 0.0
             self.motor_driver.reset(env_ids)
             self.action_delay.reset(env_ids)

@@ -102,8 +102,11 @@ def test_actor_critic_obs_and_quat_to_pitch() -> None:
         pitch_vel_rad_s=np.array([0.1, -0.1], dtype=np.float32),
         wheel_speed_rad_s=np.array([1.2, -0.8], dtype=np.float32),
         prev_action=np.array([0.25, -0.25], dtype=np.float32),
+        est_pos_m=np.array([0.05, -0.02], dtype=np.float32),
     )
+    assert ACTOR_OBS_DIM == 5
     assert actor_obs.shape == (2, ACTOR_OBS_DIM)
+    assert np.allclose(actor_obs[:, 4], [0.05, -0.02])
 
     critic_obs = compute_critic_obs(
         true_pitch_rad=np.array([0.05, -0.05], dtype=np.float32),
@@ -210,8 +213,8 @@ def test_asymmetric_ppo_runner_cfg_and_env_spec() -> None:
 
     spec = BalanceEnvSpec()
     assert spec.action_space == 1
-    assert spec.obs_history_len == 4
-    assert spec.actor_obs_dim == 4
+    assert spec.obs_history_len == 1
+    assert spec.actor_obs_dim == 5
     assert spec.critic_obs_dim == 9
     assert np.isclose(spec.sim_dt * spec.decimation, 0.01)
     assert PWM_CAP == 140.0

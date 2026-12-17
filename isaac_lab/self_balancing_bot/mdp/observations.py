@@ -9,7 +9,7 @@ import numpy as np
 
 from isaac_lab.self_balancing_bot.robot_cfg import COMP_FILTER_ALPHA, CONTROL_DT
 
-ACTOR_OBS_DIM: int = 4
+ACTOR_OBS_DIM: int = 5
 CRITIC_OBS_DIM: int = 9
 
 
@@ -211,10 +211,23 @@ def compute_actor_obs(
     pitch_vel_rad_s: Any,
     wheel_speed_rad_s: Any,
     prev_action: Any,
+    est_pos_m: Any = None,
 ) -> Any:
-    """Assemble the 4D ESP32-matchable Actor observation ``[pitch, pitch_vel, wheel_speed, prev_action]``."""
+    """Assemble the 5D ESP32-matchable Actor observation ``[pitch, pitch_vel, wheel_speed, prev_action, est_pos_m]``."""
     use_torch = _is_torch_tensor(pitch_rad)
-    return _stack_last_dim([pitch_rad, pitch_vel_rad_s, wheel_speed_rad_s, prev_action], use_torch)
+    if est_pos_m is None:
+        if use_torch:
+            import torch
+
+            est_pos = torch.zeros_like(pitch_rad)
+        else:
+            est_pos = np.zeros_like(np.asarray(pitch_rad, dtype=np.float32), dtype=np.float32)
+    else:
+        est_pos = est_pos_m
+    return _stack_last_dim(
+        [pitch_rad, pitch_vel_rad_s, wheel_speed_rad_s, prev_action, est_pos],
+        use_torch,
+    )
 
 
 def compute_critic_obs(

@@ -16,6 +16,7 @@ if str(PROJECT_ROOT) not in sys.path:
 
 from isaac_lab.self_balancing_bot.mdp.actuators import Esp32MotorDriverModel  # noqa: E402
 from isaac_lab.self_balancing_bot.mdp.observations import (  # noqa: E402
+    ACTOR_OBS_DIM,
     ComplementaryFilter98_2,
     ObservationHistoryBuffer,
     compute_actor_obs,
@@ -28,6 +29,7 @@ from isaac_lab.self_balancing_bot.robot_cfg import (  # noqa: E402
     RIGHT_WHEEL_JOINT,
     TIP_OVER_ANGLE_RAD,
     WHEEL_DRIVE_SIGNS,
+    WHEEL_RADIUS_M,
 )
 
 
@@ -67,10 +69,10 @@ class BaselinePDController:
         self.kp = float(kp)
         self.kd = float(kd)
         self.kv = float(kv)
-        self.obs_dim = 4
+        self.obs_dim = ACTOR_OBS_DIM
 
     def __call__(self, obs: np.ndarray) -> float:
-        pitch, pitch_vel, wheel_speed, _prev_action = obs.reshape(-1)
+        pitch, pitch_vel, wheel_speed = obs.reshape(-1)[:3]
         # Positive pitch leans toward -Y; negative drive u rolls wheels toward -Y to catch the fall.
         u = -(self.kp * float(pitch) + self.kd * float(pitch_vel)) + self.kv * float(wheel_speed)
         return float(np.clip(u, -1.0, 1.0))
@@ -93,7 +95,8 @@ def run_ros_node(args: argparse.Namespace) -> int:
     from std_msgs.msg import Float64
 
     ctrl_name, controller = resolve_controller(args.controller, args.weights)
-    history_len = max(1, controller.obs_dim // 4)
+    step_obs_dim = 5 if controller.obs_dim % 5 == 0 else 4
+    history_len = max(1, controller.obs_dim // step_obs_dim)
 
     class GazeboBalanceNode(Node):
         def __init__(self) -> None:
@@ -106,7 +109,7 @@ def run_ros_node(args: argparse.Namespace) -> int:
             )
             self.comp_filter = ComplementaryFilter98_2(num_envs=1, dt=CONTROL_DT)
             self.obs_history = ObservationHistoryBuffer(
-                num_envs=1, obs_dim=4, history_len=history_len
+                num_envs=1, obs_dim=step_obs_dim, history_len=history_len
             )
 
             self.has_imu = False
@@ -115,6 +118,7 @@ def run_ros_node(args: argparse.Namespace) -> int:
             self.pitch_vel = 0.0
             self.avg_wheel_vel = 0.0
             self.prev_action = 0.0
+            self.est_pos_m = 0.0
             self.tipped = False
             self.step_count = 0
 
@@ -161,13 +165,15 @@ def run_ros_node(args: argparse.Namespace) -> int:
                     np.array([self.raw_pitch], dtype=np.float32),
                 )[0]
             )
+            self.est_pos_m += self.avg_wheel_vel * WHEEL_RADIUS_M * CONTROL_DT
             obs_step = compute_actor_obs(
                 pitch_rad=np.array([filtered_pitch], dtype=np.float32),
                 pitch_vel_rad_s=np.array([self.pitch_vel], dtype=np.float32),
                 wheel_speed_rad_s=np.array([self.avg_wheel_vel], dtype=np.float32),
                 prev_action=np.array([self.prev_action], dtype=np.float32),
+                est_pos_m=np.array([self.est_pos_m], dtype=np.float32),
             )
-            obs = self.obs_history.update(obs_step)[0]
+            obs = self.obs_history.update(obs_step[:, :step_obs_dim])[0]
 
             if not self.tipped and abs(self.raw_pitch) > TIP_OVER_ANGLE_RAD:
                 self.tipped = True
@@ -193,7 +199,8 @@ def run_ros_node(args: argparse.Namespace) -> int:
             if self.step_count % 100 == 0:
                 self.get_logger().info(
                     f"t={self.step_count * CONTROL_DT:.1f}s | pitch={math.degrees(self.raw_pitch):+.2f} deg | "
-                    f"wheel={self.avg_wheel_vel:+.2f} rad/s | pwm={float(cmd.pwm[0]):+.0f}/140"
+                    f"wheel={self.avg_wheel_vel:+.2f} rad/s | pos={self.est_pos_m:+.3f}m | "
+                    f"pwm={float(cmd.pwm[0]):+.0f}/140"
                 )
 
     rclpy.init()
