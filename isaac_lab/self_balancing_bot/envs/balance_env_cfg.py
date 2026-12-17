@@ -29,7 +29,7 @@ class BalanceEnvSpec:
     num_envs: int = DEFAULT_NUM_ENVS
     env_spacing: float = 1.5
     action_space: int = 1
-    obs_history_len: int = 1
+    obs_history_len: int = 5
     actor_obs_dim: int = ACTOR_OBS_DIM
     critic_obs_dim: int = CRITIC_OBS_DIM
     max_motor_torque_nm: float = NOMINAL_FULL_SCALE_TORQUE_NM

@@ -94,7 +94,7 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument("--num_envs", type=int, default=resolve_default_num_envs())
     parser.add_argument("--max_iterations", type=int, default=500)
     parser.add_argument("--curriculum_chunks", type=int, default=10)
-    parser.add_argument("--obs_history_len", type=int, default=1)
+    parser.add_argument("--obs_history_len", type=int, default=5)
     parser.add_argument("--run_name", type=str, default="v1_ppo_asymmetric")
     parser.add_argument("--seed", type=int, default=42)
     parser.add_argument("--resume", type=str, default=None, help="Optional checkpoint path to resume")

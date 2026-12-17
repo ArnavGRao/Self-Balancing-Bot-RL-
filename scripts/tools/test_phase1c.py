@@ -213,7 +213,7 @@ def test_asymmetric_ppo_runner_cfg_and_env_spec() -> None:
 
     spec = BalanceEnvSpec()
     assert spec.action_space == 1
-    assert spec.obs_history_len == 1
+    assert spec.obs_history_len == 5
     assert spec.actor_obs_dim == 5
     assert spec.critic_obs_dim == 9
     assert np.isclose(spec.sim_dt * spec.decimation, 0.01)
