@@ -17,6 +17,7 @@ from isaac_lab.self_balancing_bot.agents.rsl_rl_ppo_cfg import (  # noqa: E402
 )
 from isaac_lab.self_balancing_bot.envs.balance_env import (  # noqa: E402
     extract_pitch_from_quat_wxyz,
+    extract_pitch_from_quat_xyzw,
 )
 from isaac_lab.self_balancing_bot.envs.balance_env_cfg import BalanceEnvSpec  # noqa: E402
 from isaac_lab.self_balancing_bot.mdp.actuators import Esp32MotorDriverModel  # noqa: E402
@@ -136,6 +137,12 @@ def test_actor_critic_obs_and_quat_to_pitch() -> None:
     )
     pitches = extract_pitch_from_quat_wxyz(np.stack([q_x, q_zx], axis=0))
     assert np.allclose(pitches, [theta, theta], atol=1e-5)
+
+    # Same orientation in Isaac Lab 3.0 (x, y, z, w) convention
+    q_x_xyzw = np.array([q_x[1], q_x[2], q_x[3], q_x[0]], dtype=np.float32)
+    q_zx_xyzw = np.array([q_zx[1], q_zx[2], q_zx[3], q_zx[0]], dtype=np.float32)
+    pitches_xyzw = extract_pitch_from_quat_xyzw(np.stack([q_x_xyzw, q_zx_xyzw], axis=0))
+    assert np.allclose(pitches_xyzw, [theta, theta], atol=1e-5)
 
 
 def test_rewards_and_terminations() -> None:

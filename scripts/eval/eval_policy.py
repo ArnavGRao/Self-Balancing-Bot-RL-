@@ -17,7 +17,7 @@ from isaac_lab.self_balancing_bot.agents.rsl_rl_ppo_cfg import (  # noqa: E402
 )
 from isaac_lab.self_balancing_bot.envs.balance_env import (  # noqa: E402
     create_balance_env_class,
-    extract_pitch_from_quat_wxyz,
+    extract_pitch_from_quat_xyzw,
 )
 from isaac_lab.self_balancing_bot.envs.balance_env_cfg import (  # noqa: E402
     BalanceEnvSpec,
@@ -97,7 +97,10 @@ def main() -> None:
             ever_tipped |= tipped
             prev_action[dones.bool()] = 0.0
 
-            pitch_rad = extract_pitch_from_quat_wxyz(base_env.robot.data.root_quat_w)
+            root_quat = base_env.robot.data.root_quat_w
+            if hasattr(root_quat, "torch"):
+                root_quat = root_quat.torch
+            pitch_rad = extract_pitch_from_quat_xyzw(root_quat)
             _, _, avg_speed = base_env._compute_wheel_speeds()
             abs_pitch_samples.append(torch.abs(pitch_rad) * (180.0 / math.pi))
             abs_speed_samples.append(torch.abs(avg_speed))

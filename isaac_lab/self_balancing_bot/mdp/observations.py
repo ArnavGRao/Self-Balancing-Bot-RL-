@@ -26,30 +26,40 @@ def _stack_last_dim(items: list[Any], use_torch: bool) -> Any:
     return np.stack([np.asarray(x, dtype=np.float32).reshape(-1) for x in items], axis=-1)
 
 
-def extract_pitch_from_quat_wxyz(quat_wxyz: Any) -> Any:
-    """Extract sagittal tilt angle (rad) about the wheel-axle X-axis, invariant to yaw.
+def _unwrap_proxy(value: Any) -> Any:
+    return value.torch if hasattr(value, "torch") else value
 
-    In the CAD URDF root frame (``l_Chassis001``), ``+X`` is along the wheel axle,
-    ``+Y`` is forward/backward, and ``+Z`` is up. Projecting world ``+Z`` into the
-    body frame gives ``up_body = [2(xz - wy), 2(yz + wx), 1 - 2(x^2 + y^2)]``, so
-    ``atan2(up_body_y, up_body_z)`` measures the physical balance pitch angle.
-    """
-    if _is_torch_tensor(quat_wxyz):
-        import torch
 
-        w = quat_wxyz[..., 0]
-        x = quat_wxyz[..., 1]
-        y = quat_wxyz[..., 2]
-        z = quat_wxyz[..., 3]
-        up_y = 2.0 * (y * z + w * x)
-        up_z = 1.0 - 2.0 * (x * x + y * y)
-        return torch.atan2(up_y, up_z)
-
-    q = np.asarray(quat_wxyz, dtype=np.float32)
-    w, x, y, z = q[..., 0], q[..., 1], q[..., 2], q[..., 3]
+def _extract_pitch_from_components(x: Any, y: Any, z: Any, w: Any, use_torch: bool) -> Any:
     up_y = 2.0 * (y * z + w * x)
     up_z = 1.0 - 2.0 * (x * x + y * y)
+    if use_torch:
+        import torch
+
+        return torch.atan2(up_y, up_z)
     return np.arctan2(up_y, up_z).astype(np.float32)
+
+
+def extract_pitch_from_quat_xyzw(quat_xyzw: Any) -> Any:
+    """Extract sagittal tilt angle (rad) from an ``(x, y, z, w)`` quaternion (Isaac Lab 3.x)."""
+    q = _unwrap_proxy(quat_xyzw)
+    if _is_torch_tensor(q):
+        return _extract_pitch_from_components(q[..., 0], q[..., 1], q[..., 2], q[..., 3], True)
+    q_np = np.asarray(q, dtype=np.float32)
+    return _extract_pitch_from_components(
+        q_np[..., 0], q_np[..., 1], q_np[..., 2], q_np[..., 3], False
+    )
+
+
+def extract_pitch_from_quat_wxyz(quat_wxyz: Any) -> Any:
+    """Extract sagittal tilt angle (rad) from a ``(w, x, y, z)`` quaternion."""
+    q = _unwrap_proxy(quat_wxyz)
+    if _is_torch_tensor(q):
+        return _extract_pitch_from_components(q[..., 1], q[..., 2], q[..., 3], q[..., 0], True)
+    q_np = np.asarray(q, dtype=np.float32)
+    return _extract_pitch_from_components(
+        q_np[..., 1], q_np[..., 2], q_np[..., 3], q_np[..., 0], False
+    )
 
 
 class ComplementaryFilter98_2:

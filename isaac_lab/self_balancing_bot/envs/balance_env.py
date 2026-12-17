@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import logging
+from typing import Any
 
 from isaac_lab.self_balancing_bot.envs.balance_env_cfg import BalanceEnvSpec
 from isaac_lab.self_balancing_bot.mdp.actuators import Esp32MotorDriverModel
@@ -16,6 +17,7 @@ from isaac_lab.self_balancing_bot.mdp.observations import (
     compute_actor_obs,
     compute_critic_obs,
     extract_pitch_from_quat_wxyz,
+    extract_pitch_from_quat_xyzw,
 )
 from isaac_lab.self_balancing_bot.mdp.rewards import compute_rewards
 from isaac_lab.self_balancing_bot.mdp.terminations import compute_terminations
@@ -26,9 +28,17 @@ from isaac_lab.self_balancing_bot.robot_cfg import (
     WHEEL_DRIVE_SIGNS,
 )
 
-__all__ = ["create_balance_env_class", "extract_pitch_from_quat_wxyz"]
+__all__ = [
+    "create_balance_env_class",
+    "extract_pitch_from_quat_wxyz",
+    "extract_pitch_from_quat_xyzw",
+]
 
 _LOGGER = logging.getLogger(__name__)
+
+
+def _as_torch(value: Any):
+    return value.torch if hasattr(value, "torch") else value
 
 
 def create_balance_env_class():
@@ -37,15 +47,15 @@ def create_balance_env_class():
     from isaaclab.assets import Articulation
     from isaaclab.envs import DirectRLEnv
 
-    def _quat_mul_wxyz(q1: torch.Tensor, q2: torch.Tensor) -> torch.Tensor:
-        w1, x1, y1, z1 = q1.unbind(-1)
-        w2, x2, y2, z2 = q2.unbind(-1)
+    def _quat_mul_xyzw(q1: torch.Tensor, q2: torch.Tensor) -> torch.Tensor:
+        x1, y1, z1, w1 = q1.unbind(-1)
+        x2, y2, z2, w2 = q2.unbind(-1)
         return torch.stack(
             [
-                w1 * w2 - x1 * x2 - y1 * y2 - z1 * z2,
                 w1 * x2 + x1 * w2 + y1 * z2 - z1 * y2,
                 w1 * y2 - x1 * z2 + y1 * w2 + z1 * x2,
                 w1 * z2 + x1 * y2 - y1 * x2 + z1 * w2,
+                w1 * w2 - x1 * x2 - y1 * y2 - z1 * z2,
             ],
             dim=-1,
         )
@@ -120,7 +130,7 @@ def create_balance_env_class():
                 self.actions.squeeze(-1), self.dr.action_delay_steps
             )
 
-            true_pitch = extract_pitch_from_quat_wxyz(self.robot.data.root_quat_w)
+            true_pitch = extract_pitch_from_quat_xyzw(_as_torch(self.robot.data.root_quat_w))
             tipped = torch.abs(true_pitch) > self.spec.tip_over_angle_rad
             cmd = self.motor_driver.step(delayed_action, tip_over=tipped)
 
@@ -140,7 +150,7 @@ def create_balance_env_class():
             )
             if torch.any(push_mask):
                 push_ids = torch.nonzero(push_mask, as_tuple=False).squeeze(-1)
-                root_vel = self.robot.data.root_vel_w[push_ids].clone()
+                root_vel = _as_torch(self.robot.data.root_vel_w)[push_ids].clone()
                 root_vel[:, :2] += dv_xy[push_ids]
                 self.robot.write_root_velocity_to_sim(root_vel, push_ids)
 
@@ -150,15 +160,15 @@ def create_balance_env_class():
             )
 
         def _compute_wheel_speeds(self) -> tuple[torch.Tensor, torch.Tensor, torch.Tensor]:
-            joint_vel = self.robot.data.joint_vel[:, self._wheel_joint_ids]
+            joint_vel = _as_torch(self.robot.data.joint_vel)[:, self._wheel_joint_ids]
             left_vel = joint_vel[:, 0] * WHEEL_DRIVE_SIGNS[0]
             right_vel = joint_vel[:, 1] * WHEEL_DRIVE_SIGNS[1]
             avg_vel = 0.5 * (left_vel + right_vel)
             return left_vel, right_vel, avg_vel
 
         def _get_observations(self) -> dict[str, torch.Tensor]:
-            true_pitch = extract_pitch_from_quat_wxyz(self.robot.data.root_quat_w)
-            ang_vel_b = self.robot.data.root_ang_vel_b
+            true_pitch = extract_pitch_from_quat_xyzw(_as_torch(self.robot.data.root_quat_w))
+            ang_vel_b = _as_torch(self.robot.data.root_ang_vel_b)
             true_pitch_vel = ang_vel_b[:, 0]
             yaw_vel = ang_vel_b[:, 2]
 
@@ -190,7 +200,7 @@ def create_balance_env_class():
             return {"policy": actor_obs, "critic": critic_obs}
 
         def _get_rewards(self) -> torch.Tensor:
-            true_pitch = extract_pitch_from_quat_wxyz(self.robot.data.root_quat_w)
+            true_pitch = extract_pitch_from_quat_xyzw(_as_torch(self.robot.data.root_quat_w))
             _, _, avg_wheel_vel = self._compute_wheel_speeds()
             tipped = torch.abs(true_pitch) > self.spec.tip_over_angle_rad
             total, terms = compute_rewards(
@@ -209,7 +219,7 @@ def create_balance_env_class():
             return total
 
         def _get_dones(self) -> tuple[torch.Tensor, torch.Tensor]:
-            true_pitch = extract_pitch_from_quat_wxyz(self.robot.data.root_quat_w)
+            true_pitch = extract_pitch_from_quat_xyzw(_as_torch(self.robot.data.root_quat_w))
             return compute_terminations(
                 true_pitch_rad=true_pitch,
                 episode_length_buf=self.episode_length_buf,
@@ -227,9 +237,9 @@ def create_balance_env_class():
             body_ids = torch.tensor([0], dtype=torch.int32, device=self.device)
 
             if self._default_body_mass is None:
-                self._default_body_mass = self.robot.data.body_mass.torch.clone()
-                self._default_body_inertia = self.robot.data.body_inertia.torch.clone()
-                self._default_body_com = self.robot.data.body_com_pose_b.torch.clone()
+                self._default_body_mass = _as_torch(self.robot.data.body_mass).clone()
+                self._default_body_inertia = _as_torch(self.robot.data.body_inertia).clone()
+                self._default_body_com = _as_torch(self.robot.data.body_com_pose_b).clone()
 
             try:
                 if hasattr(self.robot, "set_masses_index"):
@@ -281,19 +291,19 @@ def create_balance_env_class():
             self.dr.sample_reset(env_ids, self.curriculum_scale)
             self._apply_physics_randomization(env_ids)
 
-            default_root_state = self.robot.data.default_root_state[env_ids].clone()
-            default_root_state[:, :3] += self.scene.env_origins[env_ids]
+            default_root_state = _as_torch(self.robot.data.default_root_state)[env_ids].clone()
+            default_root_state[:, :3] += _as_torch(self.scene.env_origins)[env_ids]
             half_p = 0.5 * self.dr.init_pitch_rad[env_ids]
             q_tilt = torch.zeros(len(env_ids), 4, dtype=torch.float32, device=self.device)
-            q_tilt[:, 0] = torch.cos(half_p)
-            q_tilt[:, 1] = torch.sin(half_p)
-            default_root_state[:, 3:7] = _quat_mul_wxyz(default_root_state[:, 3:7], q_tilt)
+            q_tilt[:, 0] = torch.sin(half_p)
+            q_tilt[:, 3] = torch.cos(half_p)
+            default_root_state[:, 3:7] = _quat_mul_xyzw(default_root_state[:, 3:7], q_tilt)
 
             self.robot.write_root_pose_to_sim(default_root_state[:, :7], env_ids)
             self.robot.write_root_velocity_to_sim(default_root_state[:, 7:], env_ids)
 
-            default_joint_pos = self.robot.data.default_joint_pos[env_ids]
-            default_joint_vel = self.robot.data.default_joint_vel[env_ids]
+            default_joint_pos = _as_torch(self.robot.data.default_joint_pos)[env_ids]
+            default_joint_vel = _as_torch(self.robot.data.default_joint_vel)[env_ids]
             self.robot.write_joint_state_to_sim(default_joint_pos, default_joint_vel, None, env_ids)
 
             self.actions[env_ids] = 0.0
@@ -301,7 +311,7 @@ def create_balance_env_class():
             self._latest_torques[env_ids] = 0.0
             self.motor_driver.reset(env_ids)
             self.action_delay.reset(env_ids)
-            init_pitch = extract_pitch_from_quat_wxyz(default_root_state[:, 3:7])
+            init_pitch = extract_pitch_from_quat_xyzw(default_root_state[:, 3:7])
             self.comp_filter.reset(env_ids, init_pitch=init_pitch)
             self.obs_history.reset(env_ids)
 
