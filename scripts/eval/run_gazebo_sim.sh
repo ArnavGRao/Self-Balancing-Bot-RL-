@@ -13,23 +13,38 @@ python3 "${PROJECT_ROOT}/gazebo_sim/build_gazebo_model.py"
 WORLD_SDF="${PROJECT_ROOT}/gazebo_sim/balance_world.sdf"
 MODEL_SDF="${PROJECT_ROOT}/gazebo_sim/self_balancing_bot.sdf"
 
+export GZ_PARTITION="self_balancing_bot_$$"
+export GZ_SIM_RESOURCE_PATH="${PROJECT_ROOT}/assets/urdf:${GZ_SIM_RESOURCE_PATH:-}"
+
 PIDS=()
+GZ_PID=""
 cleanup() {
   for pid in "${PIDS[@]:-}"; do
-    kill "${pid}" 2>/dev/null || true
+    pkill -TERM -P "${pid}" 2>/dev/null || true
+    kill -TERM "${pid}" 2>/dev/null || true
   done
-  wait "${GZ_PID}" || true 2>/dev/null || true
+  sleep 0.3
+  for pid in "${PIDS[@]:-}"; do
+    pkill -KILL -P "${pid}" 2>/dev/null || true
+    kill -KILL "${pid}" 2>/dev/null || true
+  done
+  if [ -n "${GZ_PID}" ]; then
+    wait "${GZ_PID}" 2>/dev/null || true
+  fi
 }
 trap cleanup EXIT INT TERM
 
-export GZ_SIM_RESOURCE_PATH="${PROJECT_ROOT}/assets/urdf:${GZ_SIM_RESOURCE_PATH:-}"
-
-echo "Launching Gazebo Harmonic 3D simulation..."
+echo "Launching Gazebo Harmonic 3D simulation (partition=${GZ_PARTITION})..."
 gz sim -r "${WORLD_SDF}" &
 GZ_PID=$!
 PIDS+=("${GZ_PID}")
 
-until gz topic -l 2>/dev/null | grep -q "^/clock$"; do
+until gz topic -l 2>/dev/null | grep -q "^/clock$" \
+  && gz service -l 2>/dev/null | grep -q "^/world/balance_world/create$"; do
+  if ! kill -0 "${GZ_PID}" 2>/dev/null; then
+    echo "ERROR: Gazebo exited before /world/balance_world/create became available." >&2
+    exit 1
+  fi
   sleep 0.3
 done
 
