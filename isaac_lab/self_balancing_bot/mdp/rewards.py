@@ -1,0 +1,77 @@
+"""Reward shaping for the unloaded self-balancing robot."""
+
+from __future__ import annotations
+
+from dataclasses import dataclass
+from typing import Any
+
+import numpy as np
+
+
+@dataclass(frozen=True)
+class RewardWeightsCfg:
+    """Reward term weights tuned to balance upright without stiction jitter."""
+
+    upright_weight: float = 2.0
+    upright_sigma_rad: float = 0.25
+    alive_weight: float = 0.5
+    wheel_speed_penalty_weight: float = -0.02
+    action_rate_penalty_weight: float = -0.15
+    action_l2_penalty_weight: float = -0.01
+    tip_over_penalty: float = -50.0
+
+
+def _is_torch_tensor(value: Any) -> bool:
+    return type(value).__module__.startswith("torch")
+
+
+def compute_rewards(
+    true_pitch_rad: Any,
+    wheel_speed_rad_s: Any,
+    action: Any,
+    prev_action: Any,
+    tipped_over: Any,
+    cfg: RewardWeightsCfg = RewardWeightsCfg(),
+) -> tuple[Any, dict[str, Any]]:
+    """Compute scalar rewards and per-term breakdown for one 100 Hz step."""
+    if _is_torch_tensor(true_pitch_rad):
+        import torch
+
+        pitch = true_pitch_rad.reshape(-1)
+        speed = wheel_speed_rad_s.reshape(-1)
+        act = action.reshape(-1)
+        prev_act = prev_action.reshape(-1)
+        tipped = tipped_over.reshape(-1).to(dtype=pitch.dtype)
+
+        upright = cfg.upright_weight * torch.exp(-0.5 * (pitch / cfg.upright_sigma_rad) ** 2)
+        alive = cfg.alive_weight * (1.0 - tipped)
+        wheel_speed = cfg.wheel_speed_penalty_weight * (speed**2)
+        action_rate = cfg.action_rate_penalty_weight * ((act - prev_act) ** 2)
+        action_l2 = cfg.action_l2_penalty_weight * (act**2)
+        tip_over = cfg.tip_over_penalty * tipped
+    else:
+        pitch = np.asarray(true_pitch_rad, dtype=np.float32).reshape(-1)
+        speed = np.asarray(wheel_speed_rad_s, dtype=np.float32).reshape(-1)
+        act = np.asarray(action, dtype=np.float32).reshape(-1)
+        prev_act = np.asarray(prev_action, dtype=np.float32).reshape(-1)
+        tipped = np.asarray(tipped_over, dtype=np.float32).reshape(-1)
+
+        upright = cfg.upright_weight * np.exp(-0.5 * (pitch / cfg.upright_sigma_rad) ** 2).astype(
+            np.float32
+        )
+        alive = (cfg.alive_weight * (1.0 - tipped)).astype(np.float32)
+        wheel_speed = (cfg.wheel_speed_penalty_weight * (speed**2)).astype(np.float32)
+        action_rate = (cfg.action_rate_penalty_weight * ((act - prev_act) ** 2)).astype(np.float32)
+        action_l2 = (cfg.action_l2_penalty_weight * (act**2)).astype(np.float32)
+        tip_over = (cfg.tip_over_penalty * tipped).astype(np.float32)
+
+    total = upright + alive + wheel_speed + action_rate + action_l2 + tip_over
+    terms = {
+        "upright": upright,
+        "alive": alive,
+        "wheel_speed": wheel_speed,
+        "action_rate": action_rate,
+        "action_l2": action_l2,
+        "tip_over": tip_over,
+    }
+    return total, terms

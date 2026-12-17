@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import math
 from pathlib import Path
 
 PROJECT_ROOT = Path(__file__).resolve().parents[2]
@@ -14,10 +15,18 @@ CONTROL_DT: float = 1.0 / CONTROL_FREQ_HZ  # 0.01 s (10 ms)
 SIM_DT: float = 0.002  # 500 Hz physics integration step
 DECIMATION: int = 5  # SIM_DT * DECIMATION == CONTROL_DT
 
-# ESP32 L298N PWM limits & slew-rate limiter
+# ESP32 L298N PWM limits, slew-rate limiter, and hardware safety thresholds
 PWM_MAX: float = 255.0
 PWM_CAP: float = 140.0
-PWM_SLEW_PER_STEP: float = 30.0  # max PWM change per 10 ms control step
+PWM_SLEW_PER_STEP: float = 20.0  # max PWM change per 10 ms control step
+EFFORT_ZERO_ZONE: float = 1.0  # deadzone near 0 PWM to prevent stiction chatter
+TIP_OVER_ANGLE_DEG: float = 45.0
+TIP_OVER_ANGLE_RAD: float = math.radians(TIP_OVER_ANGLE_DEG)
+
+# Sensors and Colab L4 default batch size
+ENCODER_SLOTS: int = 20
+COMP_FILTER_ALPHA: float = 0.98
+DEFAULT_NUM_ENVS: int = 1536
 
 # Verified unloaded URDF parameters (no top payload)
 UNLOADED_MASS_KG: float = 0.500

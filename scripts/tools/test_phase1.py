@@ -76,8 +76,8 @@ def test_simulation_timing_matches_100hz_loop() -> None:
 def test_esp32_pwm_cap_and_slew_rate_limiter() -> None:
     driver = Esp32MotorDriverModel(num_envs=2, max_motor_torque_nm=0.25)
 
-    # Ramp from 0 to +1.0 -> target 140 PWM, limited to 30 PWM per 10 ms step
-    expected_ramp = [30.0, 60.0, 90.0, 120.0, 140.0, 140.0]
+    # Ramp from 0 to +1.0 -> target 140 PWM, limited to 20 PWM per 10 ms step
+    expected_ramp = [20.0, 40.0, 60.0, 80.0, 100.0, 120.0, 140.0, 140.0]
     for exp_pwm in expected_ramp:
         cmd = driver.step(np.array([1.5, -1.5], dtype=np.float32))
         assert np.allclose(cmd.pwm, [exp_pwm, -exp_pwm], atol=1e-5)

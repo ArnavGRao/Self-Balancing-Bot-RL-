@@ -1,4 +1,4 @@
-"""ESP32 motor driver mirror enforcing 140/255 PWM cap and 30 units/10 ms slew rate."""
+"""ESP32 motor driver mirror enforcing 140/255 PWM cap, 20 units/10 ms slew rate, zero-effort deadzone, and tip-over cutoff."""
 
 from __future__ import annotations
 
@@ -8,6 +8,7 @@ from typing import Any
 import numpy as np
 
 from isaac_lab.self_balancing_bot.robot_cfg import (
+    EFFORT_ZERO_ZONE,
     NOMINAL_FULL_SCALE_TORQUE_NM,
     PWM_CAP,
     PWM_MAX,
@@ -30,13 +31,13 @@ def _is_torch_tensor(value: Any) -> bool:
 
 
 class Esp32MotorDriverModel:
-    """Mirrors the ESP32 L298N PWM cap and slew-rate limiter inside simulation.
+    """Mirrors the ESP32 L298N PWM cap, slew-rate limiter, deadzone, and tip-over cutoff.
 
     Accepts a continuous shared drive action ``u`` in ``[-1.0, 1.0]``, scales it by
-    ``pwm_cap`` (140), limits the per-step change to ``slew_per_step`` (30 PWM / 10 ms),
-    normalizes to duty ``pwm / pwm_max`` (range ``[-140/255, +140/255]``), and produces
-    left/right wheel torque commands using ``wheel_drive_signs`` and ``max_motor_torque_nm``
-    (where ``max_motor_torque_nm`` corresponds to full 255 PWM torque).
+    ``pwm_cap`` (140), limits the per-step change to ``slew_per_step`` (20 PWM / 10 ms),
+    zeroes outputs with ``|pwm| < zero_effort_zone`` (1.0 PWM), kills commands when
+    ``tip_over`` is True, normalizes to duty ``pwm / pwm_max`` (``[-140/255, +140/255]``),
+    and computes left/right wheel torques using ``wheel_drive_signs`` and ``max_motor_torque_nm``.
     """
 
     def __init__(
@@ -46,6 +47,7 @@ class Esp32MotorDriverModel:
         pwm_cap: float = PWM_CAP,
         pwm_max: float = PWM_MAX,
         slew_per_step: float = PWM_SLEW_PER_STEP,
+        zero_effort_zone: float = EFFORT_ZERO_ZONE,
         wheel_drive_signs: tuple[float, float] = WHEEL_DRIVE_SIGNS,
         device: str | None = None,
     ) -> None:
@@ -55,12 +57,15 @@ class Esp32MotorDriverModel:
             raise ValueError(f"pwm_cap ({pwm_cap}) must be in (0, pwm_max={pwm_max}]")
         if slew_per_step <= 0.0:
             raise ValueError(f"slew_per_step must be positive, got {slew_per_step}")
+        if zero_effort_zone < 0.0:
+            raise ValueError(f"zero_effort_zone must be non-negative, got {zero_effort_zone}")
 
         self.num_envs = int(num_envs)
         self.max_motor_torque_nm = float(max_motor_torque_nm)
         self.pwm_cap = float(pwm_cap)
         self.pwm_max = float(pwm_max)
         self.slew_per_step = float(slew_per_step)
+        self.zero_effort_zone = float(zero_effort_zone)
         self.wheel_drive_signs = (float(wheel_drive_signs[0]), float(wheel_drive_signs[1]))
         self.device = device
         self._prev_pwm: Any = None
@@ -112,7 +117,7 @@ class Esp32MotorDriverModel:
             self._signs_cache[key] = np.array(self.wheel_drive_signs, dtype=np.float32)
         return self._signs_cache[key]
 
-    def step(self, action: Any) -> MotorCommand:
+    def step(self, action: Any, tip_over: Any = None) -> MotorCommand:
         """Advance one 100 Hz control step and return slew-limited PWM, duty, and wheel torques."""
         use_torch = _is_torch_tensor(action)
         if self._prev_pwm is None:
@@ -130,6 +135,11 @@ class Esp32MotorDriverModel:
                 self.slew_per_step,
             )
             pwm = torch.clamp(self._prev_pwm + delta, -self.pwm_cap, self.pwm_cap)
+            if self.zero_effort_zone > 0.0:
+                pwm = torch.where(torch.abs(pwm) < self.zero_effort_zone, torch.zeros_like(pwm), pwm)
+            if tip_over is not None:
+                tipped = tip_over.reshape(self.num_envs).bool()
+                pwm = torch.where(tipped, torch.zeros_like(pwm), pwm)
             self._prev_pwm = pwm.detach()
             duty = pwm / self.pwm_max
             signs = self._get_signs(True, pwm)
@@ -145,6 +155,11 @@ class Esp32MotorDriverModel:
             self.slew_per_step,
         )
         pwm = np.clip(self._prev_pwm + delta, -self.pwm_cap, self.pwm_cap)
+        if self.zero_effort_zone > 0.0:
+            pwm = np.where(np.abs(pwm) < self.zero_effort_zone, 0.0, pwm).astype(np.float32)
+        if tip_over is not None:
+            tipped = np.asarray(tip_over, dtype=bool).reshape(self.num_envs)
+            pwm = np.where(tipped, 0.0, pwm).astype(np.float32)
         self._prev_pwm = pwm
         duty = pwm / self.pwm_max
         signs = self._get_signs(False, pwm)
