@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import sys
 from typing import Any
 
 import numpy as np
@@ -10,7 +11,8 @@ from isaac_lab.self_balancing_bot.robot_cfg import TIP_OVER_ANGLE_RAD
 
 
 def _is_torch_tensor(value: Any) -> bool:
-    return type(value).__module__.startswith("torch")
+    torch_mod = sys.modules.get("torch")
+    return torch_mod is not None and isinstance(value, torch_mod.Tensor)
 
 
 def compute_terminations(

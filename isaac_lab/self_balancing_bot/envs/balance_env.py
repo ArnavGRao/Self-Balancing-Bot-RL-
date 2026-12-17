@@ -260,13 +260,13 @@ def create_balance_env_class():
                 joint_ids = torch.tensor(self._wheel_joint_ids, dtype=torch.int32, device=self.device)
                 if hasattr(self.robot, "write_joint_friction_coefficient_to_sim_index"):
                     self.robot.write_joint_friction_coefficient_to_sim_index(
-                        self.dr.joint_friction[env_ids_i32],
+                        joint_friction_coeff=self.dr.joint_friction[env_ids_i32],
                         joint_ids=joint_ids,
                         env_ids=env_ids_i32,
                     )
                 if hasattr(self.robot, "write_joint_damping_to_sim_index"):
                     self.robot.write_joint_damping_to_sim_index(
-                        self.dr.joint_damping[env_ids_i32],
+                        damping=self.dr.joint_damping[env_ids_i32],
                         joint_ids=joint_ids,
                         env_ids=env_ids_i32,
                     )

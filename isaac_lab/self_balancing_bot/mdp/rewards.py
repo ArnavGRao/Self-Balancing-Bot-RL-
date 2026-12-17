@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
+import sys
 from typing import Any
 
 import numpy as np
@@ -22,7 +23,8 @@ class RewardWeightsCfg:
 
 
 def _is_torch_tensor(value: Any) -> bool:
-    return type(value).__module__.startswith("torch")
+    torch_mod = sys.modules.get("torch")
+    return torch_mod is not None and isinstance(value, torch_mod.Tensor)
 
 
 def compute_rewards(
