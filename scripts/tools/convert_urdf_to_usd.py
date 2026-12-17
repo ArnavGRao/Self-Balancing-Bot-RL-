@@ -4,11 +4,13 @@
 from __future__ import annotations
 
 import argparse
+import os
+import sys
 from pathlib import Path
 
 PROJECT_ROOT = Path(__file__).resolve().parents[2]
 DEFAULT_URDF = PROJECT_ROOT / "assets" / "urdf" / "self_balancing_bot.urdf"
-DEFAULT_USD = PROJECT_ROOT / "assets" / "usd" / "self_balancing_bot.usd"
+DEFAULT_USD = PROJECT_ROOT / "assets" / "usd" / "self_balancing_bot" / "self_balancing_bot.usda"
 
 
 def parse_args() -> argparse.Namespace:
@@ -45,10 +47,12 @@ def main() -> None:
             asset_path=str(input_path),
             usd_dir=str(output_path.parent),
             usd_file_name=output_path.name,
+            force_usd_conversion=True,
             fix_base=False,
             merge_fixed_joints=not args.keep_fixed_joints,
             make_instanceable=True,
-            collider_type="convex_hull",
+            collision_type="Convex Hull",
+            robot_type="Wheeled",
             joint_drive=UrdfConverterCfg.JointDriveCfg(
                 drive_type="force",
                 target_type="none",
@@ -59,7 +63,14 @@ def main() -> None:
             ),
         )
         converter = UrdfConverter(cfg)
-        print(f"Generated USD asset: {converter.usd_path}")
+        generated_path = Path(converter.usd_path)
+        if not generated_path.is_file():
+            raise FileNotFoundError(f"Expected generated USD asset not found: {generated_path}")
+        print(f"Generated USD asset: {generated_path}")
+        sys.stdout.flush()
+        sys.stderr.flush()
+        # Avoid Isaac Sim 6.0 / Kit headless teardown segfault in Colab subshells.
+        os._exit(0)
     finally:
         simulation_app.close()
 

@@ -150,4 +150,4 @@ def test_colab_gpu_insufficient_vram_fails() -> None:
         check=False,
     )
     assert proc.returncode != 0
-    assert "A100 -> L4 -> V100 -> T4" in proc.stderr
+    assert "L4 -> T4 (or A100 if available)" in proc.stderr

@@ -6,7 +6,7 @@ from pathlib import Path
 
 PROJECT_ROOT = Path(__file__).resolve().parents[2]
 DEFAULT_URDF_PATH = PROJECT_ROOT / "assets" / "urdf" / "self_balancing_bot.urdf"
-DEFAULT_USD_PATH = PROJECT_ROOT / "assets" / "usd" / "self_balancing_bot.usd"
+DEFAULT_USD_PATH = PROJECT_ROOT / "assets" / "usd" / "self_balancing_bot" / "self_balancing_bot.usda"
 
 # Timing matched to the ESP32 100 Hz (10 ms) inner balance loop
 CONTROL_FREQ_HZ: float = 100.0

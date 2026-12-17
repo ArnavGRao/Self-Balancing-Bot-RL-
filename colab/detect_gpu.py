@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Detect attached Colab GPU and recommend Isaac Lab parallel env count along A100 -> L4 -> V100 -> T4."""
+"""Detect attached Colab GPU and recommend Isaac Lab parallel env count along L4 -> T4 (or A100 if available)."""
 
 from __future__ import annotations
 
@@ -14,7 +14,7 @@ PROJECT_ROOT = Path(__file__).resolve().parents[1]
 DEFAULT_ENV_PATH = PROJECT_ROOT / "colab" / ".runtime_profile.env"
 
 MIN_VRAM_MIB = 14000
-FALLBACK_CHAIN = "A100 -> L4 -> V100 -> T4"
+FALLBACK_CHAIN = "L4 -> T4 (or A100 if available)"
 
 
 @dataclass(frozen=True)

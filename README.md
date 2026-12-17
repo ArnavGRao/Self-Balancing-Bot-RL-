@@ -6,8 +6,8 @@ Directory structure for the 4-phase sim-to-real RL balancing pipeline on an unlo
 
 ### Phase 1: Robot Model & Environment Setup
 - `assets/urdf/` — Verified unloaded robot URDF (`self_balancing_bot.urdf`), `robot_meta.xml`, and `.dae` meshes in `assets/urdf/meshes/`.
-- `assets/usd/` — Isaac Lab USD assets converted from URDF.
-- `colab/` — Google Colab setup scripts, training launchers, Google Drive checkpoint sync, and MCP workflow helpers.
+- `assets/usd/` — Isaac Lab USD assets converted from URDF (`self_balancing_bot/self_balancing_bot.usda`).
+- `colab/` — Google Colab setup scripts, training launchers, Google Drive checkpoint sync (`MyDrive/Projects/self_balancing_bot_rl/`), and MCP workflow helpers. **Note:** Manually start/select the Colab **L4 GPU** runtime (`Runtime -> Change runtime type -> L4 GPU`) before running `colab-mcp` cells.
 - `scripts/tools/` — URDF-to-USD conversion and mass/wheel-radius/CoM verification scripts.
 
 ### Phase 2: RL Task Design & Domain Randomization (No Payload)
