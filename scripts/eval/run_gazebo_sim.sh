@@ -13,8 +13,12 @@ python3 "${PROJECT_ROOT}/gazebo_sim/build_gazebo_model.py"
 WORLD_SDF="${PROJECT_ROOT}/gazebo_sim/balance_world.sdf"
 MODEL_SDF="${PROJECT_ROOT}/gazebo_sim/self_balancing_bot.sdf"
 
-export GZ_PARTITION="self_balancing_bot_$$"
 export GZ_SIM_RESOURCE_PATH="${PROJECT_ROOT}/assets/urdf:${GZ_SIM_RESOURCE_PATH:-}"
+
+# Clean up any leftover Gazebo/bridge processes from an aborted earlier run
+pkill -TERM -f "[g]z sim|[p]arameter_bridge|[r]os_gz_sim|[g]azebo_rl_controller" 2>/dev/null || true
+sleep 0.2
+pkill -KILL -f "[g]z sim|[p]arameter_bridge|[r]os_gz_sim|[g]azebo_rl_controller" 2>/dev/null || true
 
 PIDS=()
 GZ_PID=""
@@ -34,18 +38,17 @@ cleanup() {
 }
 trap cleanup EXIT INT TERM
 
-echo "Launching Gazebo Harmonic 3D simulation (partition=${GZ_PARTITION})..."
+echo "Launching Gazebo Harmonic 3D simulation..."
 gz sim -r "${WORLD_SDF}" &
 GZ_PID=$!
 PIDS+=("${GZ_PID}")
 
-until gz topic -l 2>/dev/null | grep -q "^/clock$" \
-  && gz service -l 2>/dev/null | grep -q "^/world/balance_world/create$"; do
+until gz topic -l 2>/dev/null | grep -q "^/clock$"; do
   if ! kill -0 "${GZ_PID}" 2>/dev/null; then
-    echo "ERROR: Gazebo exited before /world/balance_world/create became available." >&2
+    echo "ERROR: Gazebo exited before /clock became available." >&2
     exit 1
   fi
-  sleep 0.3
+  sleep 0.5
 done
 
 echo "Starting ros_gz_bridge (clock, imu, joint_states, left/right wheel efforts)..."
