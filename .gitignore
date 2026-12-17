@@ -1,0 +1,32 @@
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.egg-info/
+.venv/
+venv/
+
+# Training logs & model checkpoints
+logs/*
+!logs/.gitkeep
+checkpoints/*
+!checkpoints/.gitkeep
+*.pt
+*.pth
+*.onnx
+*.tfevents*
+
+# Isaac Lab / USD caches
+*.usd.cache
+.isaac_cache/
+outputs/
+
+# Colab runtime profile
+colab/.runtime_profile.env
+
+# ESP32 / PlatformIO / C++ build artifacts
+.pio/
+build/
+*.o
+*.elf
+*.bin

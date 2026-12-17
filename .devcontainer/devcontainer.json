@@ -21,7 +21,7 @@
 		"QT_X11_NO_MITSHM": "1"
 	},
 	"initializeCommand": "xhost +local:root > /dev/null 2>&1 || true",
-	"postCreateCommand": "sudo apt-get update && rosdep update && rosdep install --from-paths /root/ros_ws/src --ignore-src -r -y",
+	"postCreateCommand": "sudo apt-get update && rosdep update && rosdep install --from-paths /root/ros_ws/src --ignore-src -r -y && mkdir -p /root/.gemini/config && python3 -c 'import json, pathlib; p = pathlib.Path(\"/root/.gemini/config/mcp_config.json\"); cfg = json.loads(p.read_text()) if p.exists() else {\"mcpServers\": {}}; srvs = cfg.setdefault(\"mcpServers\", {}); srvs.pop(\"colab\", None) if srvs.get(\"colab\", {}).get(\"url\") == \"https://colaboratory.googleapis.com/mcp\" else None; srvs.setdefault(\"colab-mcp\", {\"command\": \"/usr/local/bin/uvx\", \"args\": [\"git+https://github.com/googlecolab/colab-mcp\"], \"timeout\": 30000}); p.write_text(json.dumps(cfg, indent=2) + \"\\n\")'",
 	"mounts": [
 		{
 			"source": "/tmp/.X11-unix",

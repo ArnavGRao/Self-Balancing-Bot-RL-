@@ -6,7 +6,7 @@ SHELL [ "/bin/bash" , "-c" ]
 RUN sudo apt update && sudo apt upgrade -y
 
 # Install essential packages
-RUN sudo apt install -y wget
+RUN sudo apt install -y wget curl
 
 # Install ROS 2 Control, Gazebo integration, and GUI tools
 RUN sudo apt update && sudo apt install -y \
@@ -25,6 +25,15 @@ RUN vcs import < packages.repos; \
     rosdep install --from-paths src --ignore-src -r -y; \
     source /opt/ros/${ROS_DISTRO}/setup.bash; \
     colcon build;
+
+# Install uv/uvx, Google Colab CLI, and pre-cache colab-mcp
+ENV PATH="/root/.local/bin:${PATH}"
+RUN curl -LsSf https://astral.sh/uv/install.sh | sh && \
+    ln -sf /root/.local/bin/uv /usr/local/bin/uv && \
+    ln -sf /root/.local/bin/uvx /usr/local/bin/uvx && \
+    uv tool install google-colab-cli && \
+    ln -sf /root/.local/bin/colab /usr/local/bin/colab && \
+    (uvx --no-progress git+https://github.com/googlecolab/colab-mcp --help || true)
 
 # Environment variables for software rendering to avoid RViz black screen
 ENV LIBGL_ALWAYS_SOFTWARE=1
