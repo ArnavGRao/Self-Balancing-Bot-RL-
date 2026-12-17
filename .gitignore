@@ -24,6 +24,9 @@ outputs/
 # Colab runtime profile
 colab/.runtime_profile.env
 
+# Generated Gazebo SDF build artifact
+gazebo_sim/self_balancing_bot.sdf
+
 # ESP32 / PlatformIO / C++ build artifacts
 .pio/
 build/
