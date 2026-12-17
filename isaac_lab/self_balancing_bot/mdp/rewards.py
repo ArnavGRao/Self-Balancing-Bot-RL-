@@ -17,9 +17,11 @@ class RewardWeightsCfg:
     upright_sigma_rad: float = 0.25
     alive_weight: float = 0.5
     wheel_speed_penalty_weight: float = -0.02
-    position_bonus_weight: float = 0.5
-    position_sigma_m: float = 0.25
-    action_rate_penalty_weight: float = -0.15
+    position_bonus_weight: float = 1.5
+    position_sigma_m: float = 0.15
+    position_penalty_weight: float = -1.0
+    position_penalty_max_m: float = 1.0
+    action_rate_penalty_weight: float = -0.30
     action_l2_penalty_weight: float = -0.01
     tip_over_penalty: float = -50.0
 
@@ -54,11 +56,18 @@ def compute_rewards(
         if pos_error_m is None:
             position = torch.zeros_like(pitch)
         else:
-            position = (
+            pos_abs = torch.abs(pos_error_m.reshape(-1))
+            pos_bonus = (
                 cfg.position_bonus_weight
-                * torch.exp(-0.5 * (pos_error_m.reshape(-1) / cfg.position_sigma_m) ** 2)
+                * torch.exp(-0.5 * (pos_abs / cfg.position_sigma_m) ** 2)
                 * (1.0 - tipped)
             )
+            pos_pen = (
+                cfg.position_penalty_weight
+                * torch.clamp(pos_abs, max=cfg.position_penalty_max_m)
+                * (1.0 - tipped)
+            )
+            position = pos_bonus + pos_pen
         action_rate = cfg.action_rate_penalty_weight * ((act - prev_act) ** 2)
         action_l2 = cfg.action_l2_penalty_weight * (act**2)
         tip_over = cfg.tip_over_penalty * tipped
@@ -77,12 +86,18 @@ def compute_rewards(
         if pos_error_m is None:
             position = np.zeros_like(pitch, dtype=np.float32)
         else:
-            pos_err = np.asarray(pos_error_m, dtype=np.float32).reshape(-1)
-            position = (
+            pos_abs = np.abs(np.asarray(pos_error_m, dtype=np.float32).reshape(-1))
+            pos_bonus = (
                 cfg.position_bonus_weight
-                * np.exp(-0.5 * (pos_err / cfg.position_sigma_m) ** 2)
+                * np.exp(-0.5 * (pos_abs / cfg.position_sigma_m) ** 2)
                 * (1.0 - tipped)
-            ).astype(np.float32)
+            )
+            pos_pen = (
+                cfg.position_penalty_weight
+                * np.minimum(pos_abs, cfg.position_penalty_max_m)
+                * (1.0 - tipped)
+            )
+            position = (pos_bonus + pos_pen).astype(np.float32)
         action_rate = (cfg.action_rate_penalty_weight * ((act - prev_act) ** 2)).astype(np.float32)
         action_l2 = (cfg.action_l2_penalty_weight * (act**2)).astype(np.float32)
         tip_over = (cfg.tip_over_penalty * tipped).astype(np.float32)

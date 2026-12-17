@@ -175,7 +175,7 @@ def test_rewards_and_terminations() -> None:
         pos_error_m=np.array([0.0, 0.5], dtype=np.float32),
     )
     assert total_origin[0] > total_origin[1]
-    assert terms_origin["position"][0] > terms_origin["position"][1] >= 0.0
+    assert terms_origin["position"][0] > 0.0 > terms_origin["position"][1]
 
     # Bounded bonus never turns upright reward negative even at large displacement
     total_far, _ = compute_rewards(
