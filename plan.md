@@ -32,14 +32,14 @@ Create the modular hardware_connection/ subfolder, export v1 weights to C++, wir
 - [x] Organize the firmware as one main .ino file (hardware_connection.ino, matching the folder name so the Arduino IDE compiles cleanly) plus four .h header files (policy_weights.h, policy_net.h, imu.h, motors.h) and the PC logging script (rl_logger.py).
 
 ### Sub-Phase 2B: Export v1 Weights & Verify C++ Math
-- [ ] Export trained PyTorch Actor weight matrices, bias vectors, and observation normalization stats (mean/std) directly into hardware_connection/policy_weights.h as plain float arrays.
-- [ ] Implement the lightweight C++ forward-pass function in hardware_connection/policy_net.h and verify its outputs match PyTorch to at least 4 decimal places on sample inputs.
+- [x] Export trained PyTorch Actor weight matrices, bias vectors, and observation normalization stats (mean/std) directly into hardware_connection/policy_weights.h as plain float arrays.
+- [x] Implement the lightweight C++ forward-pass function in hardware_connection/policy_net.h and verify its outputs match PyTorch to at least 4 decimal places on sample inputs.
 
 ### Sub-Phase 2C: Modular Hardware Drivers & Safety Layers
-- [ ] Place MPU6050 I2C reading (400 kHz, 44 Hz DLPF), gyro bias calibration, and the 98/2 complementary filter in hardware_connection/imu.h.
-- [ ] Place L298N motor actuation, per-wheel start/run deadband mapping, 40 ms startup kick, slew-rate limiter (20 units / 10 ms), PWM cap (140/255), dual LM393 encoder ISRs, and 2-second stall check in hardware_connection/motors.h.
-- [ ] Add stiction/jitter protection in motors.h: keep a small zero-effort deadzone (EFFORT_ZERO_ZONE) and mirror the start/run deadband behavior so small RL outputs do not chatter back and forth across zero.
-- [ ] Wire the 100 Hz control loop, 45° tip-over cutoff, 10-read I2C loss cutoff, Bluetooth ARM/DISARM commands, and 100 Hz telemetry streaming in hardware_connection/hardware_connection.ino.
+- [x] Place MPU6050 I2C reading (400 kHz, 44 Hz DLPF), gyro bias calibration, and the 98/2 complementary filter in hardware_connection/imu.h.
+- [x] Place L298N motor actuation, per-wheel start/run deadband mapping, 40 ms startup kick, slew-rate limiter (20 units / 10 ms), PWM cap (140/255), dual LM393 encoder ISRs, and 2-second stall check in hardware_connection/motors.h.
+- [x] Add stiction/jitter protection in motors.h: keep a small zero-effort deadzone (EFFORT_ZERO_ZONE) and mirror the start/run deadband behavior so small RL outputs do not chatter back and forth across zero.
+- [x] Wire the 100 Hz control loop, 45° tip-over cutoff, 10-read I2C loss cutoff, Bluetooth ARM/DISARM commands, and 100 Hz telemetry streaming in hardware_connection/hardware_connection.ino.
 
 ### Sub-Phase 2D: Flash & Dry-Run Verification
 - [ ] Flash hardware_connection/hardware_connection.ino to the ESP32 and run a lifted dry-run test: tilt the robot by hand to confirm wheels spin in the correct direction to catch a fall and safety cutoffs trigger properly.
