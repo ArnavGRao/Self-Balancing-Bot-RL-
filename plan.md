@@ -28,8 +28,8 @@ Import the unloaded robot into Isaac Lab, connect Colab via MCP, build the Asymm
 Create the modular hardware_connection/ subfolder, export v1 weights to C++, wire drivers and safety layers, and run a lifted dry run.
 
 ### Sub-Phase 2A: Create the Modular hardware_connection/ Folder
-- [ ] Inside the full project folder, create a new subfolder named hardware_connection/.
-- [ ] Organize the firmware as one main .ino file (hardware_connection.ino, matching the folder name so the Arduino IDE compiles cleanly) plus four .h header files (policy_weights.h, policy_net.h, imu.h, motors.h) and the PC logging script (rl_logger.py).
+- [x] Inside the full project folder, create a new subfolder named hardware_connection/.
+- [x] Organize the firmware as one main .ino file (hardware_connection.ino, matching the folder name so the Arduino IDE compiles cleanly) plus four .h header files (policy_weights.h, policy_net.h, imu.h, motors.h) and the PC logging script (rl_logger.py).
 
 ### Sub-Phase 2B: Export v1 Weights & Verify C++ Math
 - [ ] Export trained PyTorch Actor weight matrices, bias vectors, and observation normalization stats (mean/std) directly into hardware_connection/policy_weights.h as plain float arrays.
