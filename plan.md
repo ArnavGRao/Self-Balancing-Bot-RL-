@@ -21,8 +21,8 @@ Import the unloaded robot into Isaac Lab, connect Colab via MCP, build the Asymm
 - [x] Shape rewards: positive score for staying near 0° pitch, small penalties for wheel speed and jerky action changes (to prevent stiction—static friction—jitter), and a large penalty on 45° tip-over.
 
 ### Sub-Phase 1D: Domain Randomization (Unloaded) & v1 Training
-- [ ] Add domain randomization (no payload): chassis mass (±10%) and CoM shift (±5–10 mm), left/right motor torque asymmetry (±15–20%) and gear friction, residual stiction/deadband (minimum voltage needed to start a sticky motor) jitter around zero effort, floor friction, IMU noise + ±1–2° mounting pitch bias, 10–20 ms action delay, battery voltage sag (up to 15% torque drop), and random horizontal pushes.
-- [ ] Train the v1 policy across 1,024–2,048 parallel virtual robots on Colab using a light-to-heavy randomization curriculum, then stress-test in simulation before export.
+- [x] Add domain randomization (no payload): chassis mass (±10%) and CoM shift (±5–10 mm), left/right motor torque asymmetry (±15–20%) and gear friction, residual stiction/deadband (minimum voltage needed to start a sticky motor) jitter around zero effort, floor friction, IMU noise + ±1–2° mounting pitch bias, 10–20 ms action delay, battery voltage sag (up to 15% torque drop), and random horizontal pushes.
+- [x] Train the v1 policy across 1,024–2,048 parallel virtual robots on Colab using a light-to-heavy randomization curriculum, then stress-test in simulation before export. *(Trained 400 iters across 1,536 envs on Colab L4 in 06:38 and verified zero-shot balancing in 3D Gazebo Harmonic; Isaac Lab `eval_policy.py --dr_scale 1.25` can also be run on Colab L4 against Drive `model_final.pt`.)*
 
 ## Phase 2: Create hardware_connection Folder & Deploy v1 to ESP32
 Create the modular hardware_connection/ subfolder, export v1 weights to C++, wire drivers and safety layers, and run a lifted dry run.

@@ -161,6 +161,19 @@ def test_rewards_and_terminations() -> None:
     assert terms["tip_over"][3] == cfg.tip_over_penalty
     assert total[3] < -40.0
 
+    # Drifting away from starting position reduces total reward
+    total_origin, terms_origin = compute_rewards(
+        true_pitch_rad=np.array([0.0, 0.0], dtype=np.float32),
+        wheel_speed_rad_s=np.array([0.0, 0.0], dtype=np.float32),
+        action=np.array([0.0, 0.0], dtype=np.float32),
+        prev_action=np.array([0.0, 0.0], dtype=np.float32),
+        tipped_over=np.array([False, False]),
+        cfg=cfg,
+        pos_error_m=np.array([0.0, 0.5], dtype=np.float32),
+    )
+    assert total_origin[0] > total_origin[1]
+    assert terms_origin["position"][1] < 0.0
+
     term, timeout = compute_terminations(
         true_pitch_rad=np.array([0.1, TIP_OVER_ANGLE_RAD + 0.01, -TIP_OVER_ANGLE_RAD - 0.01, 0.0]),
         episode_length_buf=np.array([10, 10, 10, 2000]),

@@ -86,6 +86,7 @@ def resolve_controller(mode: str, weights_path: Path | None):
 
 def run_ros_node(args: argparse.Namespace) -> int:
     import rclpy
+    from rclpy.executors import ExternalShutdownException
     from rclpy.node import Node
     from rclpy.parameter import Parameter
     from sensor_msgs.msg import Imu, JointState
@@ -199,7 +200,7 @@ def run_ros_node(args: argparse.Namespace) -> int:
     node = GazeboBalanceNode()
     try:
         rclpy.spin(node)
-    except KeyboardInterrupt:
+    except (KeyboardInterrupt, ExternalShutdownException):
         pass
     finally:
         node.destroy_node()

@@ -11,12 +11,13 @@ import numpy as np
 
 @dataclass(frozen=True)
 class RewardWeightsCfg:
-    """Reward term weights tuned to balance upright without stiction jitter."""
+    """Reward term weights tuned to balance upright at the start position without jitter."""
 
     upright_weight: float = 2.0
     upright_sigma_rad: float = 0.25
     alive_weight: float = 0.5
-    wheel_speed_penalty_weight: float = -0.02
+    wheel_speed_penalty_weight: float = -0.06
+    position_penalty_weight: float = -1.5
     action_rate_penalty_weight: float = -0.15
     action_l2_penalty_weight: float = -0.01
     tip_over_penalty: float = -50.0
@@ -34,6 +35,7 @@ def compute_rewards(
     prev_action: Any,
     tipped_over: Any,
     cfg: RewardWeightsCfg = RewardWeightsCfg(),
+    pos_error_m: Any = None,
 ) -> tuple[Any, dict[str, Any]]:
     """Compute scalar rewards and per-term breakdown for one 100 Hz step."""
     if _is_torch_tensor(true_pitch_rad):
@@ -48,6 +50,10 @@ def compute_rewards(
         upright = cfg.upright_weight * torch.exp(-0.5 * (pitch / cfg.upright_sigma_rad) ** 2)
         alive = cfg.alive_weight * (1.0 - tipped)
         wheel_speed = cfg.wheel_speed_penalty_weight * (speed**2)
+        if pos_error_m is None:
+            position = torch.zeros_like(pitch)
+        else:
+            position = cfg.position_penalty_weight * (pos_error_m.reshape(-1) ** 2)
         action_rate = cfg.action_rate_penalty_weight * ((act - prev_act) ** 2)
         action_l2 = cfg.action_l2_penalty_weight * (act**2)
         tip_over = cfg.tip_over_penalty * tipped
@@ -63,15 +69,21 @@ def compute_rewards(
         )
         alive = (cfg.alive_weight * (1.0 - tipped)).astype(np.float32)
         wheel_speed = (cfg.wheel_speed_penalty_weight * (speed**2)).astype(np.float32)
+        if pos_error_m is None:
+            position = np.zeros_like(pitch, dtype=np.float32)
+        else:
+            pos_err = np.asarray(pos_error_m, dtype=np.float32).reshape(-1)
+            position = (cfg.position_penalty_weight * (pos_err**2)).astype(np.float32)
         action_rate = (cfg.action_rate_penalty_weight * ((act - prev_act) ** 2)).astype(np.float32)
         action_l2 = (cfg.action_l2_penalty_weight * (act**2)).astype(np.float32)
         tip_over = (cfg.tip_over_penalty * tipped).astype(np.float32)
 
-    total = upright + alive + wheel_speed + action_rate + action_l2 + tip_over
+    total = upright + alive + wheel_speed + position + action_rate + action_l2 + tip_over
     terms = {
         "upright": upright,
         "alive": alive,
         "wheel_speed": wheel_speed,
+        "position": position,
         "action_rate": action_rate,
         "action_l2": action_l2,
         "tip_over": tip_over,

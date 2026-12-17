@@ -203,6 +203,9 @@ def create_balance_env_class():
             true_pitch = extract_pitch_from_quat_xyzw(_as_torch(self.robot.data.root_quat_w))
             _, _, avg_wheel_vel = self._compute_wheel_speeds()
             tipped = torch.abs(true_pitch) > self.spec.tip_over_angle_rad
+            root_pos = _as_torch(self.robot.data.root_pos_w)
+            env_origins = _as_torch(self.scene.env_origins)
+            pos_error_m = torch.norm(root_pos[:, :2] - env_origins[:, :2], dim=-1)
             total, terms = compute_rewards(
                 true_pitch_rad=true_pitch,
                 wheel_speed_rad_s=avg_wheel_vel,
@@ -210,6 +213,7 @@ def create_balance_env_class():
                 prev_action=self.prev_actions.squeeze(-1),
                 tipped_over=tipped,
                 cfg=self.spec.reward_weights,
+                pos_error_m=pos_error_m,
             )
             for name, val in terms.items():
                 self.extras["log"][f"reward/{name}"] = val.mean()
