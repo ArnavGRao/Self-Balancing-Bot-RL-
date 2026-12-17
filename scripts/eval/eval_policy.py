@@ -34,7 +34,7 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument("--num_envs", type=int, default=256)
     parser.add_argument("--steps", type=int, default=2000, help="Control steps (2000 = 20 s at 100 Hz)")
     parser.add_argument("--dr_scale", type=float, default=1.25, help="Harsher DR multiplier (>1.0)")
-    parser.add_argument("--obs_history_len", type=int, default=1)
+    parser.add_argument("--obs_history_len", type=int, default=4)
     parser.add_argument("--seed", type=int, default=123)
     AppLauncher.add_app_launcher_args(parser)
     return parser.parse_args()
